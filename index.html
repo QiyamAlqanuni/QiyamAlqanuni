@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>محاكاة الهاتف الذكي التفاعلي</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Tajawal & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <style>
+    :root {
+      --font-arabic: 'Tajawal', 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      font-family: var(--font-arabic);
+      background: radial-gradient(circle at top, #1e293b 0%, #090d16 55%, #020617 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Full-bleed on mobile, realistic centered iPhone frame on desktop */
+    .phone-frame {
+      width: 100vw;
+      height: 100dvh;
+      background: #0f172a;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (min-width: 640px) {
+      .phone-frame {
+        width: 392px;
+        height: min(844px, 94vh);
+        border-radius: 52px;
+        border: 10px solid #1f2937;
+        box-shadow:
+          0 0 0 2px #374151,
+          0 30px 70px -15px rgba(0, 0, 0, 0.85),
+          0 0 90px rgba(79, 70, 229, 0.16);
+      }
+    }
+
+    /* Home Screen dark purple/navy wallpaper matching IMG_2977.png */
+    .home-wallpaper {
+      background:
+        radial-gradient(circle at 22% 14%, rgba(99, 102, 241, 0.34), transparent 46%),
+        radial-gradient(circle at 82% 38%, rgba(139, 92, 246, 0.24), transparent 52%),
+        linear-gradient(180deg, #272959 0%, #1c1d43 56%, #141533 100%);
+    }
+
+    /* App icon tap feedback */
+    .app-icon-btn {
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+    .app-icon-btn:active {
+      transform: scale(0.9);
+      filter: brightness(0.92);
+    }
+
+    /* Smooth app view transitions */
+    .app-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+      will-change: transform, opacity;
+    }
+    .app-screen.hidden-screen {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.95) translateY(14px);
+    }
+    .app-screen.active-screen {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1) translateY(0);
+    }
+
+    /* Clean scrolling inside apps */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Toast & modal animations */
+    @keyframes toastIn {
+      0% { opacity: 0; transform: translate(-50%, 14px) scale(0.95); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+    .toast-animate {
+      animation: toastIn 0.2s ease forwards;
+    }
+
+    @keyframes modalPop {
+      0% { opacity: 0; transform: scale(0.9); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .modal-animate {
+      animation: modalPop 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Standalone iPhone Frame (NO extra bars or chrome outside) -->
+  <div class="phone-frame" id="phoneFrame">
+
+    <!-- Status Bar & Dynamic Island -->
+    <div id="statusBar" class="relative z-50 flex items-center justify-between px-6 pt-3 pb-2 text-white select-none shrink-0 transition-colors duration-200">
+      <div class="text-[14px] font-semibold tracking-tight w-14 text-right" dir="ltr">20:22</div>
+
+      <!-- Dynamic Island -->
+      <div class="w-[104px] h-[30px] bg-black rounded-full flex items-center justify-end px-2.5 shadow-inner border border-white/5">
+        <div class="w-3 h-3 rounded-full bg-[#111827] ring-1 ring-blue-900/70 flex items-center justify-center">
+          <div class="w-1.5 h-1.5 rounded-full bg-blue-500/40"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 text-[12px] w-14 justify-end" dir="ltr">
+        <i class="fa-solid fa-signal text-[11px]"></i>
+        <i class="fa-solid fa-wifi text-[11px]"></i>
+        <div class="flex items-center gap-0.5">
+          <span class="text-[10px] font-semibold">88%</span>
+          <div class="w-[20px] h-[10px] border border-current rounded-[3px] p-[1px] flex items-center">
+            <div class="h-full bg-current rounded-[1.5px]" style="width: 82%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Viewport -->
+    <div class="relative flex-1 overflow-hidden">
+
+      <!-- ===================================== -->
+      <!-- 1. HOME SCREEN (Opens Directly)       -->
+      <!-- ===================================== -->
+      <section id="homeScreen" class="app-screen active-screen home-wallpaper px-5 pt-4 pb-4 justify-between">
+        <!-- Clock & Date -->
+        <div class="text-center text-white select-none shrink-0">
+          <div class="text-[58px] font-extrabold tracking-tight leading-none" dir="ltr">20:22</div>
+          <p class="text-[15px] text-white/90 font-medium mt-1.5">الجمعة، 18 ديسمبر 2026</p>
+        </div>
+
+        <!-- Red Urgent Banner Card (opens Notes app) -->
+        <button onclick="openApp('notes')" class="w-full text-right bg-gradient-to-br from-[#d32f2f] to-[#a91d24] hover:brightness-105 active:scale-[0.99] rounded-3xl px-4 py-3.5 text-white shadow-xl border border-red-300/25 transition shrink-0 my-2">
+          <div class="flex items-center justify-between text-xs text-red-100/95 mb-1">
+            <span class="font-bold flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-red-100 inline-block"></span>
+              <span>تنبيه عاجل</span>
+            </span>
+            <span>الآن</span>
+          </div>
+          <p class="text-[17px] font-extrabold leading-snug">
+            رئيس قِيَم يبحث عن بريد مهم جدًا
+          </p>
+          <p class="text-xs text-red-100/90 mt-1">
+            (انقر على الملاحظات لمعرفة اسم الإيميل المطلوب)
+          </p>
+        </button>
+
+        <!-- App Grid: 4 Columns x 2 Rows -->
+        <div class="grid grid-cols-4 gap-x-3 gap-y-5 my-auto">
+          <!-- Row 1: البريد، الملاحظات، الساعة، الإعدادات -->
+          <button onclick="openApp('mail')" class="app-icon-btn flex flex-col items-center gap-1.5 focus:outline-none">
+            <div class="relative w-14 h-14 rounded-2xl bg-gradient-to-b from-rose-500 to-red-600 flex items-center justify-center shadow-lg border border-white/20">
+              <i class="fa-solid fa-envelope text-white text-2xl"></i>
+              <span class="absolute -top-2 -left-2 min-w-[26px] h-[24px] px-1.5 rounded-full bg-white text-red-600 text-[11px] font-extrabold flex items-center justify-center shadow-md">18</span>
+            </div>
+            <span class="text-white text-[12px] font-semibold">البريد</span>
+          </button>
+
+          <button onclick="openApp('notes')" class="app-icon-btn flex flex-col items-center gap-1.5 focus:outline-none">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 flex items-center justify-center shadow-lg border border-white/15">
+              <i class="fa-solid fa-note-sticky text-white text-2xl"></i>
+            </div>
+            <span class="text-white text-[12px] font-medium">الملاحظات</span>
+          </button>
+
+          <button onclick="openUtilityApp('clock')" class="app-icon-btn flex flex-col items-center gap-1.5 focus:outline-none">
+            <div class="w-14 h-14 rounded-2xl bg-[#1e2433] flex items-center justify-center shadow-lg border border-white/15">
+              <i class="fa-regular fa-clock text-white text-2xl"></i>
+            </div>
+            <span class="text-white text-[12px] font-medium">الساعة</span>
+          </button>
+
+          <button onclick="openUtilityApp('settings')" class="app-icon-btn flex flex-col items-center gap-1.5 focus:outline-none">
+            <div class="w-14 h-14 rounded-2xl bg-slate-500/85 flex items-center justify-center shadow-lg border border-white/15">
+              <i class="fa-solid fa-gear text-white text-2xl"></i>
+            </div>
+            <span class="text-white text-[12px] font-medium">الإعدادات</span>
+          </button>
+
+          <!-- Row 2: الهاتف، المتصفح، الصور، التقويم -->
+          <button onclick="openUtilityApp('phone')" class="app-icon-btn flex flex-col items-center gap-1.5 focus:outline-none">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 flex items-center justify-center shadow-lg border border-white/15">
+              <i class="fa-solid fa-phone text-white text-2xl"></i>
+            </div>
+            <span class="text-white text-[12px] font-medium">الهاتف</span>
+          </button>
+
+          <button onclick="openUtilityApp('browser')" class="app-icon-btn flex flex-col items-center gap-1.5 focus:outline-none">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-b from-sky-400 to-cyan-600 flex items-center justify-center shadow-lg border border-white/15">
+              <i class="fa-regular fa-compass text-white text-2xl"></i>
+            </div>
+            <span class="text-white text-[12px] font-medium">المتصفح</span>
+          </button>
+
+          <button onclick="openUtilityApp('photos')" class="app-icon-btn flex flex-col items-center gap-1.5 focus:outline-none">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-400 to-pink-600 flex items-center justify-center shadow-lg border border-white/15">
+              <i class="fa-solid fa-image text-white text-2xl"></i>
+            </div>
+            <span class="text-white text-[12px] font-medium">الصور</span>
+          </button>
+
+          <button onclick="openUtilityApp('calendar')" class="app-icon-btn flex flex-col items-center gap-1.5 focus:outline-none">
+            <div class="w-14 h-14 rounded-2xl bg-slate-100 flex flex-col items-center justify-center shadow-lg border border-white/20">
+              <span class="text-[9px] font-bold text-red-500 leading-none">ديسمبر</span>
+              <span class="text-xl font-extrabold text-slate-900 leading-tight">18</span>
+            </div>
+            <span class="text-white text-[12px] font-medium">التقويم</span>
+          </button>
+        </div>
+
+        <!-- Bottom Translucent Dock -->
+        <div class="bg-white/15 backdrop-blur-xl border border-white/15 rounded-[28px] px-4 py-2.5 flex items-center justify-around shadow-xl shrink-0">
+          <button onclick="openApp('mail')" class="app-icon-btn w-12 h-12 rounded-2xl bg-gradient-to-b from-rose-500 to-red-600 flex items-center justify-center">
+            <i class="fa-solid fa-envelope text-white text-xl"></i>
+          </button>
+          <button onclick="openApp('notes')" class="app-icon-btn w-12 h-12 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 flex items-center justify-center">
+            <i class="fa-solid fa-note-sticky text-white text-xl"></i>
+          </button>
+          <button onclick="openUtilityApp('clock')" class="app-icon-btn w-12 h-12 rounded-2xl bg-[#1e2433] flex items-center justify-center">
+            <i class="fa-regular fa-clock text-white text-xl"></i>
+          </button>
+          <button onclick="openUtilityApp('settings')" class="app-icon-btn w-12 h-12 rounded-2xl bg-slate-500/85 flex items-center justify-center">
+            <i class="fa-solid fa-gear text-white text-xl"></i>
+          </button>
+        </div>
+      </section>
+
+      <!-- ===================================== -->
+      <!-- 2. NOTES APP (الملاحظات)              -->
+      <!-- ===================================== -->
+      <section id="notesScreen" class="app-screen hidden-screen bg-[#fef9e7]">
+        <!-- Yellow Header -->
+        <div class="bg-[#fef3c7] border-b border-amber-200/80 px-4 pt-3 pb-3.5 flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2">
+            <button onclick="goHome()" aria-label="العودة للشاشة الرئيسية" class="w-9 h-9 rounded-xl bg-amber-200/70 hover:bg-amber-200 text-amber-900 flex items-center justify-center transition">
+              <i class="fa-solid fa-chevron-right text-sm"></i>
+            </button>
+            <div class="w-8 h-8 rounded-lg bg-amber-500 flex items-center justify-center shadow-sm">
+              <i class="fa-solid fa-note-sticky text-white text-base"></i>
+            </div>
+            <h1 class="text-xl font-extrabold text-amber-950">الملاحظات</h1>
+          </div>
+          <span class="text-xs font-bold text-amber-800 bg-amber-200/80 px-3 py-1 rounded-full">ملاحظتان</span>
+        </div>
+
+        <!-- Notes List -->
+        <div class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-4">
+          <!-- Note 1 -->
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-200/70">
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="text-base font-extrabold text-slate-900">اسم الإيميل المطلوب 🕵️</h2>
+              <span class="text-[11px] text-slate-400 font-medium">اليوم، 09:15 ص</span>
+            </div>
+            <p class="text-sm text-slate-600 leading-relaxed mb-3">
+              للعثور على الوثيقة السرية، افتح تطبيق <button onclick="openApp('mail')" class="text-red-600 font-bold underline decoration-red-300 underline-offset-2">البريد</button> وابحث عن الرسالة التالية:
+            </p>
+            <ul class="space-y-2 text-sm bg-amber-50/75 rounded-xl p-3 border border-amber-100">
+              <li class="flex items-start gap-2">
+                <span class="text-amber-700 font-bold">•</span>
+                <div>
+                  <span class="font-bold text-slate-700">المرسل:</span>
+                  <span class="font-bold text-amber-800"> مكتب الرئيس - الإدارة العليا</span>
+                </div>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-amber-700 font-bold">•</span>
+                <div>
+                  <span class="font-bold text-slate-700">البريد:</span>
+                  <span class="font-semibold text-slate-800" dir="ltr">president-office@company.sa</span>
+                </div>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-amber-700 font-bold">•</span>
+                <div>
+                  <span class="font-bold text-slate-700">العنوان:</span>
+                  <span class="font-bold text-amber-800"> تعميم إداري: اعتماد ميثاق العمل والمرحلة القادمة</span>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Note 2 -->
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-amber-200/70">
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="text-base font-extrabold text-slate-900">قائمة المهام اليومية</h2>
+              <span class="text-[11px] text-slate-400 font-medium">أمس</span>
+            </div>
+            <ul class="space-y-2 text-sm text-slate-600 leading-relaxed">
+              <li class="flex items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>
+                <span>مراجعة تقرير الأداء الشهري</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>
+                <span>التواصل مع قسم الموارد البشرية</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>
+                <span>العثور على وثيقة القيم السرية وتأكيدها</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================== -->
+      <!-- 3. MAIL APP (صندوق الوارد)            -->
+      <!-- ===================================== -->
+      <section id="mailScreen" class="app-screen hidden-screen bg-[#f8fafc]">
+        <!-- Inbox List View -->
+        <div id="inboxView" class="flex flex-col h-full">
+          <div class="bg-white px-4 pt-3 pb-3 border-b border-slate-100 shrink-0">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <button onclick="goHome()" aria-label="العودة للشاشة الرئيسية" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition">
+                  <i class="fa-solid fa-chevron-right text-sm"></i>
+                </button>
+                <div class="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center shadow-sm">
+                  <i class="fa-solid fa-inbox text-white text-base"></i>
+                </div>
+                <h1 class="text-xl font-extrabold text-slate-900">صندوق الوارد</h1>
+              </div>
+              <span id="emailCountBadge" class="text-xs font-bold text-red-600 bg-red-50 border border-red-100 px-3 py-1 rounded-full">18 رسالة</span>
+            </div>
+
+            <!-- Live Search Bar -->
+            <div class="relative mb-3">
+              <i class="fa-solid fa-magnifying-glass absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+              <input
+                id="mailSearchInput"
+                type="text"
+                placeholder="ابحث في الرسائل (المرسل، العنوان، المحتوى)..."
+                oninput="renderEmails()"
+                class="w-full bg-slate-100 text-slate-800 placeholder-slate-400 text-sm rounded-xl pr-10 pl-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:bg-white border border-transparent focus:border-red-200 transition"
+              />
+            </div>
+
+            <!-- Filter Tabs -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+              <button data-filter="all" onclick="setFilter('all')" class="filter-tab shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition bg-red-600 text-white shadow-sm">الكل</button>
+              <button data-filter="unread" onclick="setFilter('unread')" class="filter-tab shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-600">غير مقروءة</button>
+              <button data-filter="work" onclick="setFilter('work')" class="filter-tab shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-600">العمل</button>
+              <button data-filter="important" onclick="setFilter('important')" class="filter-tab shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-600">هام / رسمي</button>
+              <button data-filter="bills" onclick="setFilter('bills')" class="filter-tab shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-600">نشرات وفواتير</button>
+            </div>
+          </div>
+
+          <!-- Email List Container -->
+          <div id="emailListContainer" class="flex-1 overflow-y-auto no-scrollbar divide-y divide-slate-100 bg-white"></div>
+        </div>
+
+        <!-- Email Detail View -->
+        <div id="emailDetailView" class="hidden flex-col h-full bg-white">
+          <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 shrink-0 bg-white">
+            <button onclick="closeEmailDetail()" class="flex items-center gap-1.5 text-red-600 font-bold text-sm active:opacity-70">
+              <i class="fa-solid fa-chevron-right text-xs"></i>
+              <span>العودة للرسائل</span>
+            </button>
+            <div class="flex items-center gap-4 text-slate-400">
+              <i class="fa-regular fa-star text-base"></i>
+              <i class="fa-solid fa-reply text-base"></i>
+            </div>
+          </div>
+          <div id="emailDetailContent" class="flex-1 overflow-y-auto no-scrollbar p-5"></div>
+        </div>
+      </section>
+
+      <!-- ===================================== -->
+      <!-- 4. LIGHTWEIGHT UTILITY APP VIEW       -->
+      <!-- ===================================== -->
+      <section id="utilityScreen" class="app-screen hidden-screen bg-slate-50">
+        <div class="bg-white border-b border-slate-200 px-4 pt-3 pb-3.5 flex items-center gap-2.5 shrink-0">
+          <button onclick="goHome()" aria-label="العودة للشاشة الرئيسية" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition">
+            <i class="fa-solid fa-chevron-right text-sm"></i>
+          </button>
+          <h1 id="utilityTitle" class="text-xl font-extrabold text-slate-900">التطبيق</h1>
+        </div>
+        <div id="utilityContent" class="flex-1 overflow-y-auto no-scrollbar p-5"></div>
+      </section>
+
+    </div>
+
+    <!-- Home Indicator Bar (Returns to Home Screen from any app) -->
+    <div id="homeBarContainer" class="relative z-50 bg-transparent py-2.5 flex items-center justify-center shrink-0 transition-colors duration-200">
+      <button
+        onclick="goHome()"
+        aria-label="العودة للشاشة الرئيسية"
+        id="homeBarPill"
+        class="w-36 h-1.5 rounded-full bg-white/80 hover:bg-white active:scale-95 transition shadow-sm"
+      ></button>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden absolute bottom-14 left-1/2 -translate-x-1/2 z-[100] bg-slate-900/95 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl border border-white/10 toast-animate whitespace-nowrap">
+      تم النسخ
+    </div>
+
+    <!-- Success Verification Modal -->
+    <div id="successModal" class="hidden absolute inset-0 z-[110] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-5">
+      <div class="bg-white rounded-3xl p-6 w-full max-w-[320px] text-center shadow-2xl modal-animate border border-emerald-100">
+        <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-4 text-3xl shadow-inner">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+        <h3 class="text-xl font-extrabold text-slate-900 mb-2">تم العثور على الوثيقة بنجاح! 🎉</h3>
+        <p class="text-sm text-slate-600 leading-relaxed mb-4">
+          تم تأكيد استلام وتوثيق المرجع الرسمي الصادر من <span class="font-bold text-slate-800">مكتب الرئيس - الإدارة العليا</span>.
+        </p>
+        <div class="bg-[#0b1120] text-amber-400 font-mono font-extrabold text-lg tracking-wider py-2.5 px-4 rounded-xl mb-5" dir="ltr">
+          FL-335067838
+        </div>
+        <button onclick="closeSuccessModal()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition shadow-md">
+          حسناً، تم
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ==============================
+    // 18 REALISTIC EMAILS (ONLY 1 under "هام / رسمي")
+    // ==============================
+    const emailsData = [
+      {
+        id: 1,
+        sender: 'الموارد البشرية',
+        email: 'hr@company.sa',
+        avatar: 'ا',
+        avatarStyle: 'bg-rose-100 text-rose-700',
+        subject: 'تحديث سياسة الإجازات السنوية لعام 2027',
+        preview: 'الزملاء الأعزاء، نود إعلامكم بأنه تم تحديث بعض البنود المتع...',
+        body: 'الزملاء الأعزاء، نود إعلامكم بأنه تم تحديث بعض البنود المتعلقة بسياسة الإجازات السنوية لعام 2027. يرجى مراجعة البوابة الداخلية للاطلاع على التفاصيل.',
+        date: '09:30 ص',
+        category: 'work',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 2,
+        sender: 'متجر التقنية',
+        email: 'offers@techstore.sa',
+        avatar: 'م',
+        avatarStyle: 'bg-slate-100 text-slate-700',
+        subject: 'عروض نهاية العام: خصومات تصل إلى 50%!',
+        preview: 'لا تفوت فرصة الحصول على أحدث الأجهزة الذكية والإكسسوا...',
+        body: 'لا تفوت فرصة الحصول على أحدث الأجهزة الذكية والإكسسوارات بخصومات حصرية تصل إلى 50% حتى نهاية الشهر.',
+        date: '09:12 ص',
+        category: 'bills',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 3,
+        sender: 'قسم تقنية المعلومات',
+        email: 'it@company.sa',
+        avatar: 'ق',
+        avatarStyle: 'bg-rose-100 text-rose-700',
+        subject: 'تذكير: موعد صيانة الخوادم الأسبوعية',
+        preview: 'سيتم إجراء صيانة دورية لخوادم البريد والأنظمة الداخلية يوم ا...',
+        body: 'سيتم إجراء صيانة دورية لخوادم البريد والأنظمة الداخلية يوم السبت من الساعة 1:00 صباحاً وحتى 3:00 صباحاً.',
+        date: '08:50 ص',
+        category: 'work',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 4,
+        sender: 'شركة الكهرباء',
+        email: 'billing@se.com.sa',
+        avatar: 'ش',
+        avatarStyle: 'bg-slate-100 text-slate-700',
+        subject: 'إشعار صدور الفاتورة الشهرية رقم #884210',
+        preview: 'تم إصدار فاتورة الكهرباء لشهر ديسمبر. المبلغ المستحق: 50...',
+        body: 'تم إصدار فاتورة الكهرباء لشهر ديسمبر رقم #884210. يرجى السداد قبل تاريخ الاستحقاق لتجنب انقطاع الخدمة.',
+        date: '08:15 ص',
+        category: 'bills',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 5,
+        sender: 'مكتب الرئيس - الإدارة العليا',
+        email: 'president-office@company.sa',
+        avatar: 'م',
+        avatarStyle: 'bg-amber-100 text-amber-800',
+        subject: 'تعميم إداري: اعتماد ميثاق العمل والمرحلة القادمة',
+        preview: 'بناءً على توجيهات سعادة الرئيس، نرفق لكم المرجع المعتمد لمنظو...',
+        body: '',
+        date: 'أمس',
+        category: 'important', // ONLY ONE email under هام / رسمي
+        unread: true,
+        isOfficial: true
+      },
+      {
+        id: 6,
+        sender: 'الأمن والسلامة',
+        email: 'safety@company.sa',
+        avatar: 'أ',
+        avatarStyle: 'bg-emerald-100 text-emerald-700',
+        subject: 'إرشادات السلامة في مواقف السيارات',
+        preview: 'يرجى الالتزام بالسرعة المحددة داخل مواقف المبنى الرئيسي...',
+        body: 'يرجى الالتزام بالسرعة المحددة (15 كم/ساعة) داخل مواقف المبنى الرئيسي، والوقوف في الأماكن المخصصة لضمان سلامة الجميع.',
+        date: 'أمس',
+        category: 'work',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 7,
+        sender: 'سارة المنصور',
+        email: 'sara@company.sa',
+        avatar: 'س',
+        avatarStyle: 'bg-pink-100 text-pink-700',
+        subject: 'مراجعة مسودة التقرير الربعي',
+        preview: 'مرحباً، أرسلت لكم النسخة الأولية من التقرير للمراجعة...',
+        body: 'مرحباً، أرسلت لكم النسخة الأولية من التقرير الربعي للمراجعة وإبداء الملاحظات قبل اجتماع الإدارة.',
+        date: 'أمس',
+        category: 'work',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 8,
+        sender: 'بنك الرياض',
+        email: 'alerts@riyadbank.com',
+        avatar: 'ب',
+        avatarStyle: 'bg-indigo-100 text-indigo-700',
+        subject: 'كشف الحساب الإلكتروني لشهر نوفمبر',
+        preview: 'عزيزي العميل، كشف حسابك الشهري متاح الآن للعرض عبر التطبيق...',
+        body: 'عزيزي العميل، يمكنك الاطلاع على كشف الحساب الإلكتروني لشهر نوفمبر عبر تطبيق البنك بكل أمان.',
+        date: '16 ديسمبر',
+        category: 'bills',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 9,
+        sender: 'إدارة المشتريات',
+        email: 'procurement@company.sa',
+        avatar: 'إ',
+        avatarStyle: 'bg-amber-100 text-amber-700',
+        subject: 'تأكيد استلام طلب المستلزمات المكتبية',
+        preview: 'تم اعتماد الطلب رقم #4021 وسيتم التسليم يوم الأحد...',
+        body: 'نود إفادتكم بأنه تم اعتماد طلب المستلزمات المكتبية رقم #4021 وسيتم التسليم إلى مكتبكم يوم الأحد القادم.',
+        date: '16 ديسمبر',
+        category: 'work',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 10,
+        sender: 'أكاديمية التطوير',
+        email: 'learning@academy.sa',
+        avatar: 'أ',
+        avatarStyle: 'bg-cyan-100 text-cyan-700',
+        subject: 'دعوة لحضور ورشة عمل: القيادة الحديثة',
+        preview: 'سجل الآن في الورشة التفاعلية التي ستقام عن بُعد...',
+        body: 'ندعوكم لحضور ورشة عمل القيادة الحديثة يوم الثلاثاء القادم. المقاعد محدودة.',
+        date: '15 ديسمبر',
+        category: 'work',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 11,
+        sender: 'شركة الاتصالات',
+        email: 'care@stc.com.sa',
+        avatar: 'ش',
+        avatarStyle: 'bg-purple-100 text-purple-700',
+        subject: 'تم تجديد باقة الإنترنت الشهرية بنجاح',
+        preview: 'شكراً لاستخدامك خدماتنا، تم تجديد باقتك تلقائياً...',
+        body: 'تم تجديد باقة الإنترنت الشهرية بنجاح وإضافة الرصيد المخصص لدورتك الجديدة.',
+        date: '15 ديسمبر',
+        category: 'bills',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 12,
+        sender: 'خالد العتيبي',
+        email: 'khaled@company.sa',
+        avatar: 'خ',
+        avatarStyle: 'bg-slate-100 text-slate-700',
+        subject: 'تأكيد موعد اجتماع اللجنة التنفيذية',
+        preview: 'سيكون الاجتماع في قاعة الاجتماعات الكبرى الساعة 11 صباحاً...',
+        body: 'تأكيداً لما تم الاتفاق عليه، سيكون موعد الاجتماع في قاعة الاجتماعات الكبرى يوم الاثنين الساعة 11 صباحاً.',
+        date: '14 ديسمبر',
+        category: 'work',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 13,
+        sender: 'النشرة الإخبارية للأعمال',
+        email: 'news@businessdaily.sa',
+        avatar: 'ن',
+        avatarStyle: 'bg-blue-100 text-blue-700',
+        subject: 'ملخص أبرز أخبار الاقتصاد لهذا الأسبوع',
+        preview: 'تعرف على أهم التطورات والاتجاهات في السوق المحلي...',
+        body: 'إليكم ملخصاً سريعاً لأبرز أخبار الاقتصاد والاستثمار لهذا الأسبوع في المنطقة.',
+        date: '14 ديسمبر',
+        category: 'bills',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 14,
+        sender: 'إدارة المرافق',
+        email: 'facilities@company.sa',
+        avatar: 'م',
+        avatarStyle: 'bg-teal-100 text-teal-700',
+        subject: 'تحديث أوقات عمل المقهى الداخلي',
+        preview: 'يسعدنا إبلاغكم بتمديد ساعات عمل المقهى في الدور الأرضي...',
+        body: 'سيعمل المقهى الداخلي من الساعة 7:30 صباحاً وحتى 5:00 مساءً طوال أيام الأسبوع.',
+        date: '13 ديسمبر',
+        category: 'work',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 15,
+        sender: 'نورة القحطاني',
+        email: 'noura@company.sa',
+        avatar: 'ن',
+        avatarStyle: 'bg-rose-100 text-rose-700',
+        subject: 'مشاركة العرض التقديمي للمشروع الجديد',
+        preview: 'مرفق لكم الشرائح المحدثة بعد إضافة توصيات الفريق...',
+        body: 'تم تحديث العرض التقديمي وإضافة كافة التوصيات الأخيرة. بانتظار ملاحظاتكم النهائية.',
+        date: '12 ديسمبر',
+        category: 'work',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 16,
+        sender: 'متجر الكتب الرقمية',
+        email: 'books@ereader.sa',
+        avatar: 'ك',
+        avatarStyle: 'bg-orange-100 text-orange-700',
+        subject: 'إصدارات جديدة في الإدارة والابتكار',
+        preview: 'اكتشف قائمتنا المختارة من الكتب الأكثر مبيعاً هذا الشهر...',
+        body: 'تصفح أحدث الكتب الرقمية في مجالات الإدارة والقيادة والابتكار المؤسسي.',
+        date: '11 ديسمبر',
+        category: 'bills',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 17,
+        sender: 'فريق الجودة والتميز',
+        email: 'quality@company.sa',
+        avatar: 'ج',
+        avatarStyle: 'bg-indigo-100 text-indigo-700',
+        subject: 'استبيان رضا الموظفين الداخلي',
+        preview: 'نقدر مشاركتكم التي تستغرق أقل من 3 دقائق فقط...',
+        body: 'يسعدنا تلقي آرائكم ومقترحاتكم عبر استبيان رضا الموظفين السنوي للمساهمة في تحسين بيئة العمل.',
+        date: '10 ديسمبر',
+        category: 'work',
+        unread: true,
+        isOfficial: false
+      },
+      {
+        id: 18,
+        sender: 'بوابة الخدمات الإلكترونية',
+        email: 'noreply@portal.sa',
+        avatar: 'خ',
+        avatarStyle: 'bg-slate-100 text-slate-700',
+        subject: 'تم تحديث بيانات الملف الشخصي بنجاح',
+        preview: 'نحيطكم علماً بأنه تم حفظ التغييرات الأخيرة في حسابكم...',
+        body: 'تم حفظ وتحديث بيانات ملفك الشخصي في بوابة الخدمات الإلكترونية بنجاح.',
+        date: '9 ديسمبر',
+        category: 'bills',
+        unread: true,
+        isOfficial: false
+      }
+    ];
+
+    let currentFilter = 'all';
+
+    // ==============================
+    // NAVIGATION & THEME
+    // ==============================
+    function updateChromeTheme(mode) {
+      const statusBar = document.getElementById('statusBar');
+      const homeBarContainer = document.getElementById('homeBarContainer');
+      const homeBarPill = document.getElementById('homeBarPill');
+
+      if (mode === 'home') {
+        statusBar.className = 'relative z-50 flex items-center justify-between px-6 pt-3 pb-2 text-white select-none shrink-0 transition-colors duration-200';
+        homeBarContainer.className = 'relative z-50 bg-[#141533] py-2.5 flex items-center justify-center shrink-0 transition-colors duration-200';
+        homeBarPill.className = 'w-36 h-1.5 rounded-full bg-white/80 hover:bg-white active:scale-95 transition shadow-sm';
+      } else if (mode === 'notes') {
+        statusBar.className = 'relative z-50 flex items-center justify-between px-6 pt-3 pb-2 text-amber-950 bg-[#fef3c7] select-none shrink-0 transition-colors duration-200';
+        homeBarContainer.className = 'relative z-50 bg-[#fef9e7] py-2.5 flex items-center justify-center shrink-0 transition-colors duration-200';
+        homeBarPill.className = 'w-36 h-1.5 rounded-full bg-slate-800/70 hover:bg-slate-900 active:scale-95 transition';
+      } else {
+        statusBar.className = 'relative z-50 flex items-center justify-between px-6 pt-3 pb-2 text-slate-900 bg-white select-none shrink-0 transition-colors duration-200';
+        homeBarContainer.className = 'relative z-50 bg-white py-2.5 flex items-center justify-center shrink-0 transition-colors duration-200';
+        homeBarPill.className = 'w-36 h-1.5 rounded-full bg-slate-800/70 hover:bg-slate-900 active:scale-95 transition';
+      }
+    }
+
+    function hideAllScreens() {
+      document.getElementById('homeScreen').className = 'app-screen hidden-screen home-wallpaper px-5 pt-4 pb-4 justify-between';
+      document.getElementById('notesScreen').className = 'app-screen hidden-screen bg-[#fef9e7]';
+      document.getElementById('mailScreen').className = 'app-screen hidden-screen bg-[#f8fafc]';
+      document.getElementById('utilityScreen').className = 'app-screen hidden-screen bg-slate-50';
+    }
+
+    function openApp(appName) {
+      hideAllScreens();
+      if (appName === 'notes') {
+        document.getElementById('notesScreen').className = 'app-screen active-screen bg-[#fef9e7]';
+        updateChromeTheme('notes');
+      } else if (appName === 'mail') {
+        document.getElementById('mailScreen').className = 'app-screen active-screen bg-[#f8fafc]';
+        updateChromeTheme('mail');
+        closeEmailDetail();
+        setFilter('all');
+      }
+    }
+
+    function goHome() {
+      hideAllScreens();
+      document.getElementById('homeScreen').className = 'app-screen active-screen home-wallpaper px-5 pt-4 pb-4 justify-between';
+      updateChromeTheme('home');
+    }
+
+    // Lightweight interactive views for other icons
+    function openUtilityApp(type) {
+      hideAllScreens();
+      document.getElementById('utilityScreen').className = 'app-screen active-screen bg-slate-50';
+      updateChromeTheme('mail');
+
+      const title = document.getElementById('utilityTitle');
+      const content = document.getElementById('utilityContent');
+
+      const views = {
+        clock: {
+          title: 'الساعة',
+          html: `
+            <div class="bg-white rounded-3xl p-8 text-center shadow-sm border border-slate-100">
+              <i class="fa-regular fa-clock text-5xl text-slate-800 mb-3"></i>
+              <div class="text-5xl font-extrabold text-slate-900" dir="ltr">20:22</div>
+              <p class="text-sm text-slate-500 mt-2">توقيت الرياض (AST)</p>
+            </div>
+          `
+        },
+        settings: {
+          title: 'الإعدادات',
+          html: `
+            <div class="bg-white rounded-2xl divide-y divide-slate-100 border border-slate-100 shadow-sm">
+              <div class="p-4 flex items-center justify-between"><span class="font-bold text-slate-800">الشبكة (Wi-Fi)</span><span class="text-xs text-emerald-600 font-bold">متصل</span></div>
+              <div class="p-4 flex items-center justify-between"><span class="font-bold text-slate-800">البطارية</span><span class="text-xs text-slate-500 font-bold">88%</span></div>
+              <div class="p-4 flex items-center justify-between"><span class="font-bold text-slate-800">الإشعارات</span><span class="text-xs text-red-600 font-bold">18 بريد غير مقروء</span></div>
+            </div>
+          `
+        },
+        phone: {
+          title: 'الهاتف',
+          html: `
+            <div class="bg-white rounded-3xl p-8 text-center shadow-sm border border-slate-100">
+              <i class="fa-solid fa-phone-volume text-4xl text-emerald-600 mb-3"></i>
+              <p class="text-base font-extrabold text-slate-900">لا توجد مكالمات فائتة</p>
+              <p class="text-xs text-slate-500 mt-1">تحقق من تطبيقي الملاحظات والبريد.</p>
+            </div>
+          `
+        },
+        browser: {
+          title: 'المتصفح',
+          html: `
+            <div class="bg-white rounded-3xl p-8 text-center shadow-sm border border-slate-100">
+              <i class="fa-regular fa-compass text-4xl text-sky-500 mb-3"></i>
+              <p class="text-base font-extrabold text-slate-900">بوابة الشركة الداخلية</p>
+              <p class="text-xs text-slate-500 mt-1">جميع التعاميم الرسمية تُرسل عبر تطبيق البريد.</p>
+            </div>
+          `
+        },
+        photos: {
+          title: 'الصور',
+          html: `
+            <div class="bg-white rounded-3xl p-8 text-center shadow-sm border border-slate-100">
+              <i class="fa-solid fa-images text-4xl text-pink-500 mb-3"></i>
+              <p class="text-base font-extrabold text-slate-900">الألبوم فارغ</p>
+              <p class="text-xs text-slate-500 mt-1">لا توجد صور محفوظة حالياً.</p>
+            </div>
+          `
+        },
+        calendar: {
+          title: 'التقويم',
+          html: `
+            <div class="bg-white rounded-3xl p-8 text-center shadow-sm border border-slate-100">
+              <span class="text-xs font-bold text-red-600 bg-red-50 px-3 py-1 rounded-full">ديسمبر 2026</span>
+              <div class="text-6xl font-extrabold text-slate-900 my-3">18</div>
+              <p class="text-sm font-bold text-slate-700">الجمعة، 18 ديسمبر 2026</p>
+            </div>
+          `
+        }
+      };
+
+      const v = views[type] || views.settings;
+      title.textContent = v.title;
+      content.innerHTML = v.html;
+    }
+
+    // ==============================
+    // MAIL FILTERING & RENDERING
+    // ==============================
+    function setFilter(filterName) {
+      currentFilter = filterName;
+
+      document.querySelectorAll('.filter-tab').forEach(btn => {
+        const isTarget = btn.dataset.filter === filterName;
+        if (isTarget) {
+          btn.className = 'filter-tab shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition bg-red-600 text-white shadow-sm';
+        } else {
+          btn.className = 'filter-tab shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-600 hover:bg-slate-200';
+        }
+      });
+
+      renderEmails();
+    }
+
+    function renderEmails() {
+      const container = document.getElementById('emailListContainer');
+      const query = (document.getElementById('mailSearchInput').value || '').trim().toLowerCase();
+
+      const filtered = emailsData.filter(mail => {
+        if (currentFilter === 'unread' && !mail.unread) return false;
+        if (currentFilter === 'work' && mail.category !== 'work') return false;
+        if (currentFilter === 'important' && mail.category !== 'important') return false;
+        if (currentFilter === 'bills' && mail.category !== 'bills') return false;
+        if (query) {
+          const hay = `${mail.sender} ${mail.email} ${mail.subject} ${mail.preview} ${mail.body}`.toLowerCase();
+          return hay.includes(query);
+        }
+        return true;
+      });
+
+      const countBadge = document.getElementById('emailCountBadge');
+      countBadge.textContent = filtered.length === 1 ? 'رسالة واحدة' : `${filtered.length} رسالة`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="flex flex-col items-center justify-center py-16 px-6 text-center text-slate-400">
+            <i class="fa-regular fa-envelope-open text-4xl mb-3 opacity-50"></i>
+            <p class="text-sm font-bold text-slate-500">لا توجد رسائل مطابقة</p>
+            <p class="text-xs mt-1">جرّب البحث بكلمة أخرى أو تغيير التصنيف</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(mail => `
+        <button onclick="openEmailDetail(${mail.id})" class="w-full text-right p-4 flex items-start gap-3 hover:bg-slate-50 active:bg-slate-100 transition">
+          <div class="w-11 h-11 rounded-full ${mail.avatarStyle} font-extrabold text-base flex items-center justify-center shrink-0 mt-0.5">
+            ${mail.avatar}
+          </div>
+
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2 mb-0.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${mail.unread ? '<span class="w-2.5 h-2.5 rounded-full bg-red-600 shrink-0"></span>' : ''}
+                <span class="text-sm font-extrabold text-slate-900 truncate">${mail.sender}</span>
+              </div>
+              <span class="text-[11px] text-slate-400 shrink-0">${mail.date}</span>
+            </div>
+            <p class="text-[13px] font-bold text-slate-800 truncate mb-0.5">${mail.subject}</p>
+            <p class="text-xs text-slate-500 truncate">${mail.preview}</p>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    // ==============================
+    // EMAIL DETAIL VIEW
+    // ==============================
+    function openEmailDetail(id) {
+      const mail = emailsData.find(e => e.id === id);
+      if (!mail) return;
+
+      document.getElementById('inboxView').classList.add('hidden');
+      const detailView = document.getElementById('emailDetailView');
+      detailView.classList.remove('hidden');
+      detailView.classList.add('flex');
+
+      const content = document.getElementById('emailDetailContent');
+
+      if (mail.isOfficial) {
+        content.innerHTML = `
+          <h1 class="text-xl font-extrabold text-slate-900 leading-snug mb-4">
+            تعميم إداري: اعتماد ميثاق العمل والمرحلة القادمة
+          </h1>
+
+          <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-full bg-indigo-50 text-indigo-700 font-extrabold text-base flex items-center justify-center border border-indigo-100">
+                م
+              </div>
+              <div>
+                <p class="text-sm font-extrabold text-slate-900">مكتب الرئيس - الإدارة العليا</p>
+                <p class="text-xs text-slate-500" dir="ltr">president-office@company.sa</p>
+              </div>
+            </div>
+            <span class="text-xs text-slate-400">أمس</span>
+          </div>
+
+          <div class="bg-[#f5f7ff] border border-indigo-100 rounded-2xl p-4">
+            <div class="inline-flex items-center gap-1.5 text-indigo-800 font-extrabold text-xs mb-4">
+              <i class="fa-solid fa-shield-halved text-indigo-700"></i>
+              <span>رسالة رسمية - مرجع داخلي هام جداً</span>
+            </div>
+
+            <div class="text-sm text-slate-700 leading-relaxed space-y-3 mb-5">
+              <p class="font-bold text-slate-800">السادة الزملاء،</p>
+              <p>
+                بناءً على توجيهات <strong class="text-slate-900">سعادة الرئيس</strong>، نُحيل إليكم أدناه منظومة القِيَم الأساسية المعتمدة للمرحلة القادمة، والتي تم توثيقها رسمياً تحت رقم وثيقة مرجعي خاص وموحد:
+              </p>
+            </div>
+
+            <h3 class="text-sm font-extrabold text-indigo-950 mb-3">منظومة القِيَم المعتمدة:</h3>
+
+            <div class="grid grid-cols-2 gap-3 mb-5">
+              <div class="bg-white rounded-xl p-3.5 text-center shadow-sm border border-indigo-50">
+                <i class="fa-solid fa-handshake text-indigo-600 text-xl mb-1.5 block"></i>
+                <span class="text-sm font-extrabold text-slate-800">الأمانة</span>
+              </div>
+              <div class="bg-white rounded-xl p-3.5 text-center shadow-sm border border-indigo-50">
+                <i class="fa-solid fa-lightbulb text-indigo-600 text-xl mb-1.5 block"></i>
+                <span class="text-sm font-extrabold text-slate-800">الابتكار</span>
+              </div>
+              <div class="bg-white rounded-xl p-3.5 text-center shadow-sm border border-indigo-50">
+                <i class="fa-solid fa-bolt text-indigo-600 text-xl mb-1.5 block"></i>
+                <span class="text-sm font-extrabold text-slate-800">السرعة</span>
+              </div>
+              <div class="bg-white rounded-xl p-3.5 text-center shadow-sm border border-indigo-50">
+                <i class="fa-solid fa-bullseye text-indigo-600 text-xl mb-1.5 block"></i>
+                <span class="text-sm font-extrabold text-slate-800">الدقة</span>
+              </div>
+            </div>
+
+            <div class="bg-[#0b1120] rounded-2xl p-5 text-center shadow-lg mb-4">
+              <p class="text-[11px] text-slate-400 font-medium mb-1.5">رقم الوثيقة السري المرتبط بالقيم</p>
+              <p class="text-2xl font-mono font-extrabold text-amber-400 tracking-wider select-all" dir="ltr">FL-335067838</p>
+            </div>
+
+            <div class="space-y-2.5">
+              <button
+                onclick="copyDocumentCode()"
+                class="w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-800 font-bold text-sm border border-slate-200 shadow-sm flex items-center justify-center gap-2 transition"
+              >
+                <i class="fa-regular fa-copy text-slate-600"></i>
+                <span>نسخ رقم الوثيقة</span>
+              </button>
+
+              <button
+                onclick="openSuccessModal()"
+                class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition"
+              >
+                <i class="fa-solid fa-circle-check"></i>
+                <span>تأكيد العثور على الوثيقة</span>
+              </button>
+            </div>
+          </div>
+        `;
+      } else {
+        content.innerHTML = `
+          <h1 class="text-xl font-extrabold text-slate-900 leading-snug mb-4">${mail.subject}</h1>
+          <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-full ${mail.avatarStyle} font-extrabold text-base flex items-center justify-center">
+                ${mail.avatar}
+              </div>
+              <div>
+                <p class="text-sm font-extrabold text-slate-900">${mail.sender}</p>
+                <p class="text-xs text-slate-500" dir="ltr">${mail.email}</p>
+              </div>
+            </div>
+            <span class="text-xs text-slate-400">${mail.date}</span>
+          </div>
+          <div class="text-sm text-slate-700 leading-relaxed space-y-3 bg-slate-50 rounded-2xl p-4 border border-slate-100">
+            <p>${mail.body}</p>
+          </div>
+        `;
+      }
+    }
+
+    function closeEmailDetail() {
+      document.getElementById('emailDetailView').classList.add('hidden');
+      document.getElementById('emailDetailView').classList.remove('flex');
+      document.getElementById('inboxView').classList.remove('hidden');
+    }
+
+    // ==============================
+    // CLIPBOARD, TOAST & MODAL
+    // ==============================
+    function copyDocumentCode() {
+      const code = 'FL-335067838';
+      const tempInput = document.createElement('input');
+      tempInput.value = code;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast('تم نسخ الرقم بنجاح!');
+      } catch (err) {
+        showToast('تعذر النسخ، يرجى النسخ يدوياً');
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2200);
+    }
+
+    function openSuccessModal() {
+      document.getElementById('successModal').classList.remove('hidden');
+    }
+
+    function closeSuccessModal() {
+      document.getElementById('successModal').classList.add('hidden');
+    }
+
+    // Initialize immediately
+    renderEmails();
+  </script>
+</body>
+</html>
